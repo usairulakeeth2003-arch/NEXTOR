@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
+import { recordAuditEvent } from "@/lib/audit/audit-log";
 import {
   hasPermission,
   resolveUserRole,
@@ -45,6 +46,18 @@ export async function requireAuthenticatedUser(
   const role = resolveUserRole(user);
 
   if (requiredPermission && !hasPermission(role, requiredPermission)) {
+    await recordAuditEvent({
+      actorId: user.id,
+      actorEmail: user.email ?? "unknown@nextor.io",
+      actorRole: role,
+      category: "security",
+      action: "PERMISSION_DENIED",
+      target: requiredPermission,
+      severity: "warning",
+      status: "denied",
+      details: `Blocked access to "${requiredPermission}" for role "${role}".`,
+    });
+
     return {
       errorResponse: NextResponse.json(
         {

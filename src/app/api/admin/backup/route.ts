@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordAuditEvent } from "@/lib/audit/audit-log";
 import { getAdminOverview } from "@/lib/nextor-service";
 import { requireAuthenticatedUser } from "@/lib/supabase/auth-guard";
 import { createClient } from "@/lib/supabase/server";
@@ -69,6 +70,18 @@ export async function GET() {
           role_benchmarks: benchmarksRes.data ?? [],
         },
       };
+
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email ?? "admin@nextor.io",
+    actorRole: auth.role,
+    category: "backup",
+    action: "DATABASE_BACKUP_EXPORTED",
+    target: `nextor-backup-${dateStamp}.json`,
+    severity: "info",
+    status: "success",
+    details: `Exported system backup snapshot (${tablesMissing ? "memory-fallback" : "supabase-postgresql"}).`,
+  });
 
   return new NextResponse(JSON.stringify(payload, null, 2), {
     status: 200,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAuditEvent } from "@/lib/audit/audit-log";
 import {
   getAvailableTargetRoles,
   getUserProfile,
@@ -48,6 +49,19 @@ export async function PUT(request: NextRequest) {
   }
 
   const updated = await updateUserProfile(toSeed(auth.user), parsed.data);
+
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email ?? "unknown@nextor.io",
+    actorRole: auth.role,
+    category: "profile",
+    action: "PROFILE_UPDATED",
+    target: updated.targetRole,
+    severity: "info",
+    status: "success",
+    details: `Updated profile details and ${updated.skills.length} tracked skill(s).`,
+  });
+
   return NextResponse.json({
     profile: updated,
     availableTargetRoles: validRoles,

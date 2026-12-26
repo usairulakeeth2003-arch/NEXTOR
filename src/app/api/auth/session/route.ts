@@ -29,7 +29,9 @@ export async function GET() {
 
   const role = resolveUserRole(user);
   const fullName =
-    typeof user.user_metadata?.full_name === "string"
+    role === "admin"
+      ? "Admin"
+      : typeof user.user_metadata?.full_name === "string"
       ? user.user_metadata.full_name
       : user.email ?? "NEXTOR User";
 

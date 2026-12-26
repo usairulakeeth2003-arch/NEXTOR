@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAuditEvent } from "@/lib/audit/audit-log";
 import {
   fetchRlsSystemSettings,
   saveRlsSystemSettings,
@@ -25,6 +26,19 @@ export async function PUT(request: NextRequest) {
   if (parsed.errorResponse) return parsed.errorResponse;
 
   const result = await saveRlsSystemSettings(auth.user.id, parsed.data);
+
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email ?? "admin@nextor.io",
+    actorRole: auth.role,
+    category: "admin",
+    action: "SYSTEM_SETTINGS_UPDATED",
+    target: "system_settings/default",
+    severity: "warning",
+    status: "success",
+    details: `Updated system settings (maintenanceMode=${parsed.data.maintenanceMode}, strongPassword=${parsed.data.strongPassword}).`,
+  });
+
   return NextResponse.json(result, {
     headers: { "Cache-Control": "no-store" },
   });

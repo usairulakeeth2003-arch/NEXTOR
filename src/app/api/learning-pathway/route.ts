@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAuditEvent } from "@/lib/audit/audit-log";
 import {
   getLearningPathway,
   isKnownModuleId,
@@ -45,5 +46,20 @@ export async function PATCH(request: NextRequest) {
     parsed.data.moduleId,
     parsed.data.completed
   );
+
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email ?? "unknown@nextor.io",
+    actorRole: auth.role,
+    category: "learning",
+    action: "LEARNING_MODULE_TOGGLED",
+    target: parsed.data.moduleId,
+    severity: "info",
+    status: "success",
+    details: `Marked module ${parsed.data.moduleId} as ${
+      parsed.data.completed ? "completed" : "in-progress"
+    }.`,
+  });
+
   return NextResponse.json(updated);
 }

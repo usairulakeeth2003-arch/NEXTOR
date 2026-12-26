@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { recordAuditEvent } from "@/lib/audit/audit-log";
 import { requireAuthenticatedUser } from "@/lib/supabase/auth-guard";
 import { createClient } from "@/lib/supabase/server";
 
@@ -47,6 +48,18 @@ export async function updateUserRole(formData: FormData) {
     throw new Error(`Unable to update user role: ${error.message}`);
   }
 
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email ?? "admin@nextor.io",
+    actorRole: auth.role,
+    category: "admin",
+    action: "USER_ROLE_UPDATED",
+    target: parsed.data.userId,
+    severity: parsed.data.role === "admin" ? "critical" : "warning",
+    status: "success",
+    details: `Changed user ${parsed.data.userId} role to "${parsed.data.role}".`,
+  });
+
   revalidatePath("/admin/users");
 }
 
@@ -78,6 +91,18 @@ export async function suspendUser(formData: FormData) {
     throw new Error(`Unable to update account status: ${error.message}`);
   }
 
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email ?? "admin@nextor.io",
+    actorRole: auth.role,
+    category: "admin",
+    action: "USER_STATUS_UPDATED",
+    target: parsed.data.userId,
+    severity: parsed.data.status === "suspended" ? "warning" : "info",
+    status: "success",
+    details: `Updated user ${parsed.data.userId} account status to "${parsed.data.status}".`,
+  });
+
   revalidatePath("/admin/users");
 }
 
@@ -107,6 +132,18 @@ export async function deleteUser(formData: FormData) {
   if (error) {
     throw new Error(`Unable to delete user profile: ${error.message}`);
   }
+
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email ?? "admin@nextor.io",
+    actorRole: auth.role,
+    category: "admin",
+    action: "USER_DELETED",
+    target: parsed.data.userId,
+    severity: "critical",
+    status: "success",
+    details: `Deleted profile record for user ${parsed.data.userId}.`,
+  });
 
   revalidatePath("/admin/users");
 }

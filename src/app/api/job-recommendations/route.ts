@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAuditEvent } from "@/lib/audit/audit-log";
 import {
   getJobRecommendations,
   isKnownJobId,
@@ -45,5 +46,18 @@ export async function PATCH(request: NextRequest) {
     parsed.data.jobId,
     parsed.data.saved
   );
+
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email ?? "unknown@nextor.io",
+    actorRole: auth.role,
+    category: "jobs",
+    action: "JOB_BOOKMARK_UPDATED",
+    target: parsed.data.jobId,
+    severity: "info",
+    status: "success",
+    details: `${parsed.data.saved ? "Saved" : "Removed"} job bookmark (${parsed.data.jobId}).`,
+  });
+
   return NextResponse.json(updated);
 }
